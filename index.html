@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>反応時間課題</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(900px, 100%);
+      background: var(--panel);
+      border-radius: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+      padding: 28px;
+    }
+
+    h1, h2 { margin-top: 0; }
+    .hidden { display: none !important; }
+    .center { text-align: center; }
+
+    .instructions {
+      line-height: 1.8;
+      background: #f8fafc;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 16px;
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+    }
+
+    button:hover { opacity: 0.95; }
+
+    #taskArea {
+      position: relative;
+      width: 100%;
+      height: 420px;
+      margin: 24px auto;
+      border-radius: 20px;
+      background: #eef2ff;
+      border: 2px solid #c7d2fe;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      padding-top: 90px;
+    }
+
+    #fixation {
+      font-size: 64px;
+      color: #64748b;
+      user-select: none;
+    }
+
+    #shape {
+      width: 120px;
+      height: 120px;
+      display: none;
+    }
+
+    .circle { border-radius: 50%; }
+    .square { border-radius: 8px; }
+
+    .task-hint {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      right: 24px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      color: #0f172a;
+      user-select: none;
+    }
+
+    .choice-guide {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .guide-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      min-width: 140px;
+    }
+
+    .mini-shape {
+      width: 56px;
+      height: 56px;
+    }
+
+    .mini-circle { border-radius: 50%; }
+    .mini-square { border-radius: 6px; }
+    .red { background: #ef4444; }
+    .yellow { background: #facc15; }
+
+    .guide-key {
+      font-size: 22px;
+      font-weight: bold;
+      color: #0f172a;
+    }
+
+    .status {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .card {
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .value {
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    #message {
+      min-height: 32px;
+      margin-top: 14px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .error { color: var(--danger); }
+    .ok { color: var(--success); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 12px;
+      text-align: center;
+    }
+
+    th { background: #f8fafc; }
+
+    .note {
+      color: var(--muted);
+      font-size: 14px;
+      text-align: center;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section id="startScreen">
+      <h1 class="center">反応時間課題</h1>
+      <div class="instructions">
+        <h2>課題内容</h2>
+        <p><strong>1. 単純反応時間課題</strong><br>
+          白い円が出たら、できるだけ速く <strong>スペースキー</strong> を押してください。練習3試行、本番10試行です。</p>
+        <p><strong>2. 選択反応時間課題</strong><br>
+          <strong>赤い丸</strong> が出たら <strong>Rキー</strong>、<strong>黄色い四角</strong> が出たら <strong>Yキー</strong> を押してください。練習3試行、本番10試行です。</p>
+        <p>刺激は毎回ランダムなタイミング（2〜4秒）で提示されます。刺激が出る前に押した場合はエラーです。誤反応もエラーとして扱い、その試行は平均に含めません。</p>
+      </div>
+      <div class="btn-row">
+        <button id="startBtn">開始</button>
+      </div>
+      <p class="note">推奨: PC のキーボードで実施してください。</p>
+    </section>
+
+    <section id="taskScreen" class="hidden">
+      <h2 id="taskTitle" class="center"></h2>
+      <div id="taskArea">
+        <div id="taskHint" class="task-hint"></div>
+        <div id="fixation">+</div>
+        <div id="shape"></div>
+        <div id="choiceGuide" class="choice-guide hidden">
+          <div class="guide-item">
+            <div class="mini-shape mini-circle red"></div>
+            <div class="guide-key">Rキー</div>
+          </div>
+          <div class="guide-item">
+            <div class="mini-shape mini-square yellow"></div>
+            <div class="guide-key">Yキー</div>
+          </div>
+        </div>
+      </div>
+      <div class="status">
+        <div class="card">
+          <div class="label">試行</div>
+          <div id="trialCount" class="value">0 / 3</div>
+        </div>
+        <div class="card">
+          <div class="label">有効試行数</div>
+          <div id="validCount" class="value">0</div>
+        </div>
+        <div class="card">
+          <div class="label">平均RT</div>
+          <div id="runningMean" class="value">--</div>
+        </div>
+      </div>
+      <div id="message"></div>
+    </section>
+
+    <section id="betweenScreen" class="hidden center">
+      <h2 id="betweenTitle"></h2>
+      <p id="betweenText" style="font-size: 22px;"></p>
+      <div class="btn-row">
+        <button id="nextBtn">次へ</button>
+      </div>
+    </section>
+
+    <section id="finalScreen" class="hidden center">
+      <h2>結果</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>課題</th>
+            <th>平均反応時間</th>
+            <th>有効試行数</th>
+            <th>エラー数</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>単純反応時間</td>
+            <td id="simpleMeanCell"></td>
+            <td id="simpleValidCell"></td>
+            <td id="simpleErrorCell"></td>
+          </tr>
+          <tr>
+            <td>選択反応時間</td>
+            <td id="choiceMeanCell"></td>
+            <td id="choiceValidCell"></td>
+            <td id="choiceErrorCell"></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">エラー試行（早押し・誤反応）は平均反応時間に含まれていません。</p>
+      <div class="btn-row">
+        <button id="restartBtn">最初からやり直す</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TOTAL_TRIALS = 10;
+    const PRACTICE_TRIALS = 3;
+    const MIN_DELAY = 2000;
+    const MAX_DELAY = 4000;
+
+    const startScreen = document.getElementById('startScreen');
+    const taskScreen = document.getElementById('taskScreen');
+    const betweenScreen = document.getElementById('betweenScreen');
+    const finalScreen = document.getElementById('finalScreen');
+
+    const taskTitle = document.getElementById('taskTitle');
+    const taskHint = document.getElementById('taskHint');
+    const choiceGuide = document.getElementById('choiceGuide');
+    const fixation = document.getElementById('fixation');
+    const shape = document.getElementById('shape');
+    const trialCount = document.getElementById('trialCount');
+    const validCount = document.getElementById('validCount');
+    const runningMean = document.getElementById('runningMean');
+    const message = document.getElementById('message');
+
+    const betweenTitle = document.getElementById('betweenTitle');
+    const betweenText = document.getElementById('betweenText');
+
+    const simpleMeanCell = document.getElementById('simpleMeanCell');
+    const simpleValidCell = document.getElementById('simpleValidCell');
+    const simpleErrorCell = document.getElementById('simpleErrorCell');
+    const choiceMeanCell = document.getElementById('choiceMeanCell');
+    const choiceValidCell = document.getElementById('choiceValidCell');
+    const choiceErrorCell = document.getElementById('choiceErrorCell');
+
+    const startBtn = document.getElementById('startBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    const state = {
+      phase: 'simple',
+      stage: 'practice',
+      trial: 0,
+      waiting: false,
+      stimulusOn: false,
+      stimulusStart: 0,
+      timeoutId: null,
+      currentStimulus: null,
+      awaitingReadyKey: false,
+      stageStarted: false,
+      results: {
+        simple: {
+          practice: { rts: [], errors: 0 },
+          main: { rts: [], errors: 0 }
+        },
+        choice: {
+          practice: { rts: [], errors: 0 },
+          main: { rts: [], errors: 0 }
+        }
+      }
+    };
+
+    function showSection(section) {
+      [startScreen, taskScreen, betweenScreen, finalScreen].forEach((el) => el.classList.add('hidden'));
+      section.classList.remove('hidden');
+    }
+
+    function mean(arr) {
+      if (!Array.isArray(arr) || arr.length === 0) return null;
+      return arr.reduce((a, b) => a + b, 0) / arr.length;
+    }
+
+    function formatMs(value) {
+      return value === null ? '--' : `${Math.round(value)} ms`;
+    }
+
+    function randomDelay() {
+      return Math.floor(Math.random() * (MAX_DELAY - MIN_DELAY + 1)) + MIN_DELAY;
+    }
+
+    function getTrialTotal() {
+      return state.stage === 'practice' ? PRACTICE_TRIALS : TOTAL_TRIALS;
+    }
+
+    function getCurrentResultBucket() {
+      return state.results[state.phase][state.stage];
+    }
+
+    function updateStatus() {
+      const res = getCurrentResultBucket();
+      trialCount.textContent = `${state.trial} / ${getTrialTotal()}`;
+      validCount.textContent = String(res.rts.length);
+      runningMean.textContent = formatMs(mean(res.rts));
+    }
+
+    function setMessage(text = '', type = '') {
+      message.textContent = text;
+      message.className = type;
+    }
+
+    function resetStimulusDisplay() {
+      shape.style.display = 'none';
+      shape.className = '';
+      shape.style.background = 'transparent';
+      fixation.style.display = 'block';
+    }
+
+    function promptReady() {
+      state.waiting = false;
+      state.stimulusOn = false;
+      state.currentStimulus = null;
+      state.awaitingReadyKey = true;
+      state.stageStarted = false;
+      resetStimulusDisplay();
+
+      if (state.phase === 'simple') {
+        setMessage('準備が出来たら space キーを押してください', 'ok');
+      } else {
+        setMessage('準備が出来たら R もしくは Y キーを押してください', 'ok');
+      }
+    }
+
+    function prepareTaskScreen() {
+      showSection(taskScreen);
+      resetStimulusDisplay();
+      setMessage('');
+      choiceGuide.classList.add('hidden');
+
+      const stageLabel = state.stage === 'practice' ? '練習' : '本番';
+      taskTitle.textContent = state.phase === 'simple'
+        ? `単純反応時間課題（${stageLabel}）`
+        : `選択反応時間課題（${stageLabel}）`;
+
+      if (state.phase === 'simple') {
+        taskHint.textContent = '白い円が出たらスペースキー';
+      } else {
+        taskHint.textContent = '';
+        choiceGuide.classList.remove('hidden');
+      }
+
+      updateStatus();
+      promptReady();
+    }
+
+    function scheduleStimulus() {
+      state.waiting = true;
+      state.stimulusOn = false;
+      state.currentStimulus = null;
+      state.awaitingReadyKey = false;
+      state.stageStarted = true;
+      resetStimulusDisplay();
+      const delay = randomDelay();
+      state.timeoutId = window.setTimeout(presentStimulus, delay);
+    }
+
+    function presentStimulus() {
+      state.waiting = false;
+      state.stimulusOn = true;
+      fixation.style.display = 'none';
+      shape.style.display = 'block';
+
+      if (state.phase === 'simple') {
+        shape.className = 'circle';
+        shape.style.background = 'white';
+        state.currentStimulus = 'white_circle';
+      } else {
+        const stimulus = Math.random() < 0.5 ? 'red_circle' : 'yellow_square';
+        state.currentStimulus = stimulus;
+        if (stimulus === 'red_circle') {
+          shape.className = 'circle';
+          shape.style.background = '#ef4444';
+        } else {
+          shape.className = 'square';
+          shape.style.background = '#facc15';
+        }
+      }
+
+      state.stimulusStart = performance.now();
+      setMessage('');
+    }
+
+    function finishTrial() {
+      state.stimulusOn = false;
+      state.waiting = false;
+      state.currentStimulus = null;
+      state.awaitingReadyKey = false;
+      resetStimulusDisplay();
+      state.trial += 1;
+      updateStatus();
+
+      if (state.trial >= getTrialTotal()) {
+        endStage();
+      } else {
+        window.setTimeout(() => {
+          setMessage('');
+          scheduleStimulus();
+        }, 800);
+      }
+    }
+
+    function registerError(text) {
+      getCurrentResultBucket().errors += 1;
+      setMessage(text, 'error');
+      finishTrial();
+    }
+
+    function registerCorrect(rt) {
+      getCurrentResultBucket().rts.push(rt);
+      setMessage(`正解: ${Math.round(rt)} ms`, 'ok');
+      finishTrial();
+    }
+
+    function endStage() {
+      const res = getCurrentResultBucket();
+      const avg = mean(res.rts);
+      showSection(betweenScreen);
+
+      if (state.stage === 'practice') {
+        betweenTitle.textContent = state.phase === 'simple'
+          ? '単純反応時間課題 練習終了'
+          : '選択反応時間課題 練習終了';
+        betweenText.textContent = '練習が終わりました。次は本番です。';
+        return;
+      }
+
+      if (state.phase === 'simple') {
+        betweenTitle.textContent = '単純反応時間課題 終了';
+      } else {
+        betweenTitle.textContent = '選択反応時間課題 終了';
+      }
+
+      betweenText.textContent = `平均反応時間: ${formatMs(avg)}（有効試行 ${res.rts.length} / ${TOTAL_TRIALS}）`;
+    }
+
+    function startNextPhaseOrFinal() {
+      if (state.stage === 'practice') {
+        state.stage = 'main';
+        state.trial = 0;
+        state.stageStarted = false;
+        prepareTaskScreen();
+        return;
+      }
+
+      if (state.phase === 'simple') {
+        state.phase = 'choice';
+        state.stage = 'practice';
+        state.trial = 0;
+        state.stageStarted = false;
+        prepareTaskScreen();
+      } else {
+        showFinalResults();
+      }
+    }
+
+    function showFinalResults() {
+      const simple = state.results.simple.main;
+      const choice = state.results.choice.main;
+
+      simpleMeanCell.textContent = formatMs(mean(simple.rts));
+      simpleValidCell.textContent = `${simple.rts.length} / ${TOTAL_TRIALS}`;
+      simpleErrorCell.textContent = String(simple.errors);
+      choiceMeanCell.textContent = formatMs(mean(choice.rts));
+      choiceValidCell.textContent = `${choice.rts.length} / ${TOTAL_TRIALS}`;
+      choiceErrorCell.textContent = String(choice.errors);
+
+      showSection(finalScreen);
+    }
+
+    function resetAll() {
+      window.clearTimeout(state.timeoutId);
+      state.phase = 'simple';
+      state.stage = 'practice';
+      state.trial = 0;
+      state.waiting = false;
+      state.stimulusOn = false;
+      state.stimulusStart = 0;
+      state.currentStimulus = null;
+      state.awaitingReadyKey = false;
+      state.stageStarted = false;
+      state.results = {
+        simple: {
+          practice: { rts: [], errors: 0 },
+          main: { rts: [], errors: 0 }
+        },
+        choice: {
+          practice: { rts: [], errors: 0 },
+          main: { rts: [], errors: 0 }
+        }
+      };
+      resetStimulusDisplay();
+      setMessage('');
+      showSection(startScreen);
+    }
+
+    function handleKeydown(event) {
+      const key = event.key.toLowerCase();
+
+      if (taskScreen.classList.contains('hidden')) return;
+
+      if (key === ' ') {
+        event.preventDefault();
+      }
+
+      if (state.awaitingReadyKey) {
+        const simpleReady = state.phase === 'simple' && key === ' ';
+        const choiceReady = state.phase === 'choice' && (key === 'r' || key === 'y');
+        if (simpleReady || choiceReady) {
+          setMessage('');
+          scheduleStimulus();
+        }
+        return;
+      }
+
+      if (state.waiting && !state.stimulusOn) {
+        window.clearTimeout(state.timeoutId);
+        registerError('早押しエラー');
+        return;
+      }
+
+      if (!state.stimulusOn) {
+        return;
+      }
+
+      const rt = performance.now() - state.stimulusStart;
+
+      if (state.phase === 'simple') {
+        if (key === ' ') {
+          registerCorrect(rt);
+        } else {
+          registerError('誤反応エラー');
+        }
+        return;
+      }
+
+      const correctKey = state.currentStimulus === 'red_circle' ? 'r' : 'y';
+      if (key === correctKey) {
+        registerCorrect(rt);
+      } else {
+        registerError('誤反応エラー');
+      }
+    }
+
+    function runSelfTests() {
+      try {
+        console.assert(mean([]) === null, 'mean([]) should be null');
+        console.assert(mean([100, 200, 300]) === 200, 'mean should average numbers');
+        console.assert(formatMs(null) === '--', 'formatMs(null) should return --');
+        console.assert(formatMs(123.4) === '123 ms', 'formatMs should round ms');
+        console.assert(getTrialTotal() === PRACTICE_TRIALS, 'practice total should be 3 initially');
+        console.assert(state.stageStarted === false, 'stage should not be started initially');
+
+        state.stage = 'main';
+        console.assert(getTrialTotal() === TOTAL_TRIALS, 'main total should be 10');
+        state.stage = 'practice';
+
+        for (let i = 0; i < 100; i += 1) {
+          const d = randomDelay();
+          console.assert(d >= MIN_DELAY && d <= MAX_DELAY, 'randomDelay out of range');
+        }
+      } catch (err) {
+        console.error('Self test failed:', err);
+      }
+    }
+
+    startBtn.addEventListener('click', () => {
+      state.phase = 'simple';
+      state.stage = 'practice';
+      state.trial = 0;
+      state.stageStarted = false;
+      prepareTaskScreen();
+    });
+
+    nextBtn.addEventListener('click', startNextPhaseOrFinal);
+    restartBtn.addEventListener('click', resetAll);
+    document.addEventListener('keydown', handleKeydown);
+    runSelfTests();
+  </script>
+</body>
+</html>
